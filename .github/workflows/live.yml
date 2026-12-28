@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths: [web/**, src/mesh.ts, tests/e2e-web.mjs, tests/brokers.mjs, .github/workflows/live.yml]
   workflow_dispatch:
+    inputs:
+      url:
+        description: 시험할 주소 (비우면 방금 빌드한 파일)
+        required: false
 permissions:
   contents: read
 jobs:
@@ -22,5 +26,5 @@ jobs:
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: npm run e2e:web
         env:
-          LIVE: '1'
+          LIVE: ${{ inputs.url || '1' }}
           N: '4'
