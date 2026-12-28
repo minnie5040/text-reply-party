@@ -7,7 +7,7 @@ import { Aedes } from 'aedes'
 import { WebSocketServer, createWebSocketStream } from 'ws'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const N = Number(process.env.N ?? 5), CASE = process.env.CASE ?? 'full', shots = process.env.SHOTS
-const LIVE = process.env.LIVE // 실제 배포 주소로 시험할 때
+const LIVE = process.env.LIVE // 실제 중계 서버로 짧게 시험한다. 배포 주소를 넣거나, 1이면 방금 빌드한 파일을 쓴다
 if (shots) mkdirSync(shots, { recursive: true })
 const errors = [], heard = [], ok = (c, m) => { if (!c) throw new Error(m) }
 
@@ -24,7 +24,7 @@ const web = createServer((q, r) => {
   if (!f.startsWith(root) || !existsSync(f)) { r.statusCode = 404; return r.end() }
   r.setHeader('content-type', { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)] ?? ''); r.end(readFileSync(f))
 }).listen(0)
-const base = LIVE ?? `http://localhost:${web.address().port}/sub/`
+const base = LIVE?.startsWith('http') ? LIVE : `http://localhost:${web.address().port}/sub/`
 const brokers = LIVE ? [] : [await broker(), await broker()]
 const browser = await chromium.launch(process.env.PROXY ? { proxy: { server: process.env.PROXY } } : {})
 async function phone(i) {

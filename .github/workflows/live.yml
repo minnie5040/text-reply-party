@@ -1,0 +1,26 @@
+name: 실제 중계 서버 시험
+on:
+  push:
+    branches: [main]
+    paths: [web/**, src/mesh.ts, tests/e2e-web.mjs, tests/brokers.mjs, .github/workflows/live.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tests/brokers.mjs
+      - run: npm run build:web
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: npm run e2e:web
+        env:
+          LIVE: '1'
+          N: '4'
