@@ -1,0 +1,37 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>메시지 UI 시안</title>
+<style>
+:root{--in:#e5e5ea;--out:#007aff;--sub:#6e6e73;--line:#e2e2e7}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR","NanumGothic",sans-serif;background:#f2f2f5;color:#000;word-break:keep-all;display:flex;flex-wrap:wrap;gap:36px;justify-content:center;padding:32px 16px}
+figure{width:360px;max-width:100%}figcaption{font-weight:700;font-size:16px;margin-bottom:12px}
+.ph{background:#fff;height:680px;border-radius:32px;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+header{text-align:center;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+header b{display:block;font-size:17px}header span{font-size:13px;color:var(--sub)}
+.chat{flex:1;padding:20px 20px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.b{position:relative;max-width:84%;padding:10px 15px;border-radius:20px;font-size:17px;line-height:1.35;z-index:0}
+.in{align-self:flex-start;background:var(--in)}.out{align-self:flex-end;background:var(--out);color:#fff}
+.b:before,.b:after{content:"";position:absolute;bottom:0;height:18px;z-index:-1}
+.b:before{width:20px;background:inherit}.b:after{width:12px;background:#fff}
+.in:before{left:-7px;border-bottom-right-radius:16px}.in:after{left:-12px;border-bottom-right-radius:10px}
+.out:before{right:-7px;border-bottom-left-radius:16px}.out:after{right:-12px;border-bottom-left-radius:10px}
+.meta{align-self:flex-end;font-size:13px;color:var(--sub);margin-top:-4px}.meta b{font-weight:700}
+.pick{outline:3px solid #000;outline-offset:3px}
+.dim{opacity:.7}
+.tray{border-top:1px solid var(--line);background:#f7f7f9;padding:12px 16px 18px}
+.tray p{font-size:13px;color:var(--sub);margin-bottom:10px;display:flex;justify-content:space-between}
+.hand{display:flex;flex-direction:column;gap:7px}
+.c{border:1px solid #d1d1d6;background:#fff;border-radius:18px;padding:8px 14px;font-size:15px;text-align:left}
+.c.on{border:2px solid var(--out);color:#0062cc;font-weight:700}
+.btn{display:block;width:100%;border:0;background:var(--out);color:#fff;font-family:inherit;font-weight:700;font-size:17px;line-height:1;border-radius:24px;padding:16px;margin-top:12px}
+.dots{display:flex;gap:5px;padding:15px 16px}.dots i{width:8px;height:8px;border-radius:50%;background:#fff;opacity:.9;animation:d 1.2s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes d{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.dots i{animation:none}}
+</style>
+<figure><figcaption>1. 답장 고르기</figcaption><div class="ph"><header><b>팀장님</b><span>3라운드 · 28초 남음</span></header>
+<div class="chat"><div class="b in">오늘 왜 출근 안 하셨어요?</div><div class="b out dim">제가 지금 수갑을 차고 있어서요</div><div class="meta">미리보기</div></div>
+<div class="tray"><p><span>내 답장 카드 7장</span><span>전체 교체 1회</span></p><div class="hand"><div class="c">네 다음 환자분</div><div class="c on">제가 지금 수갑을 차고 있어서요</div><div class="c">그럼 침대는 누가 치워?</div><div class="c">누구한테 들었어?</div><div class="c">너만 그렇게 생각하는 거 아닐까?</div><div class="c">3명까지는 괜찮아</div><div class="c">그거 환불돼?</div></div><button class="btn">보내기</button></div></div></figure>
+<figure><figcaption>2. 공개와 심사 (심사위원 화면)</figcaption><div class="ph"><header><b>팀장님</b><span>답장 4개 중 3개 공개</span></header>
+<div class="chat"><div class="b in">오늘 왜 출근 안 하셨어요?</div><div class="b out">어쩐지 아침에 허리가 아프더라</div><div class="b out">제가 지금 수갑을 차고 있어서요</div><div class="b out">네? 저 지금 장례식장인데요</div><div class="b out dots" aria-label="입력 중"><i></i><i></i><i></i></div></div>
+<div class="tray"><p><span>누가 보냈는지는 아직 비밀</span></p><button class="btn">다음 답장 보기</button></div></div></figure>
+<figure><figcaption>3. 라운드 결과 (저장·공유 이미지)</figcaption><div class="ph"><header><b>팀장님</b><span>3라운드 결과</span></header>
+<div class="chat" style="justify-content:center"><div class="b in">오늘 왜 출근 안 하셨어요?</div><div class="b out">제가 지금 수갑을 차고 있어서요</div><div class="meta"><b>읽음</b> 오전 12:52</div></div>
+<div class="tray"><p><span>민지 님의 답장 · +1점</span><span>현재 3점</span></p><button class="btn">이미지로 저장</button></div></div></figure></html>

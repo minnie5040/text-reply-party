@@ -1,0 +1,9 @@
+.page{padding-top:calc(28px + env(safe-area-inset-top))}
+.games{display:flex;flex-direction:column;gap:8px}
+.game{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid #c7c7cc;background:#fff;border-radius:18px;padding:12px 14px}
+.game b{display:block}.game .muted{font-size:14px}.game .go{margin-left:auto;color:var(--out-text);font-weight:700}
+.shot{width:100%;border:1px solid var(--line);border-radius:14px;display:block}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px}
+claude-share{--claude-color:#0062cc;--claude-background:#fff}
+.page>section{display:flex;flex-direction:column;gap:8px}
+.page-form{display:flex;flex-direction:column;gap:20px;flex:1}
