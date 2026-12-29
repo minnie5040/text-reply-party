@@ -25,6 +25,8 @@ Node.js 22 이상.
     npm test                                   # 규칙 테스트
     npx vite -c web/vite.config.ts             # 개발 서버
     npm run build:web && npm run e2e:web       # 가상 폰 시험 (Playwright 필요)
+    node tests/web-scenarios.mjs               # 재입장, 탭 두 개, 정원 초과 같은 상황
+    CASE=slow node tests/web-chaos.mjs         # 느린 인터넷 (skew, small, freeze, monkey도 있음)
 
 | 위치 | 내용 |
 |---|---|

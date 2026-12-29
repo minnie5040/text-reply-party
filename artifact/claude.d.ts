@@ -1,4 +1,6 @@
-interface Peer { peer: string; isMe: boolean; sameTab: boolean; kind: 'viewer' | 'agent'; presence: Readonly<Record<string, unknown>> }
+interface Peer { peer: string; isMe: boolean; sameTab: boolean; kind: 'viewer' | 'agent'; presence: Readonly<Record<string, unknown>>
+  /** 내 시계가 상대보다 얼마나 앞서는지(ms). 웹판에서만 잰다 */
+  skew?: number }
 interface ClaudeRoom {
   presence(patch: Record<string, unknown>): Promise<void>
   peers(): readonly Peer[]

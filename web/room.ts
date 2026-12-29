@@ -21,8 +21,8 @@ export async function roomTopic(secret: string) {
   return 'text-reply-party/' + Array.from((await digest('topic:' + secret)).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('')
 }
 
-type Wire = { i: string; n: number; p: Record<string, unknown> | null }
-type Entry = { n: number; seen: number; peer: Peer | null }
+type Wire = { i: string; n: number; p: Record<string, unknown> | null; t: number }
+type Entry = { n: number; seen: number; skew: number; peer: Peer | null }
 
 /** 아티팩트의 room 기능과 같은 모양으로, 같은 링크를 연 사람들의 상태를 서로 전달한다. */
 export async function openRoom(secret: string): Promise<ClaudeRoom> {
@@ -40,7 +40,7 @@ export async function openRoom(secret: string): Promise<ClaudeRoom> {
 
   const send = async (p: Wire['p']) => {
     const iv = crypto.getRandomValues(new Uint8Array(12))
-    const body = enc.encode(JSON.stringify({ i: id, n: ++n, p } satisfies Wire))
+    const body = enc.encode(JSON.stringify({ i: id, n: ++n, p, t: Date.now() } satisfies Wire))
     const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, body))
     const out = new Uint8Array(12 + sealed.length)
     out.set(iv); out.set(sealed, 12)
@@ -60,7 +60,11 @@ export async function openRoom(secret: string): Promise<ClaudeRoom> {
     if (old && m.n <= old.n) return // 다른 중계 서버로 이미 받은 메시지
     if (!old?.peer && m.p) soon(Math.random() * 200) // 새로 온 사람에게 내 상태를 바로 알린다
     const same = old?.peer && m.p && JSON.stringify(old.peer.presence) === JSON.stringify(m.p)
-    others.set(m.i, { n: m.n, seen: Date.now(), peer: same ? old.peer : m.p ? wrap(m.i, m.p, false) : null })
+    // 전달 시간이 가장 짧았던 메시지로 두 폰의 시계 차이를 잰다
+    const skew = Math.min(old?.skew ?? Infinity, Number.isFinite(m.t) ? Date.now() - m.t : Infinity)
+    const peer = same ? old.peer : m.p ? wrap(m.i, m.p, false) : null
+    if (peer) peer.skew = Number.isFinite(skew) ? skew : 0
+    others.set(m.i, { n: m.n, seen: Date.now(), skew, peer })
     if (!same && (old?.peer || m.p)) changed()
   }
 

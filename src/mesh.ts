@@ -37,7 +37,8 @@ export class Net {
   private seat: Seat | null = null
   private queue: [number, Action][] = []
   private pending = new Map<number, (err: string) => void>()
-  private last: Hosting | null = null // 마지막으로 들은 게임 상태
+  private last: Hosting | null = null // 마지막으로 들은 게임 상태. 시각은 내 시계 기준
+  private heard: Hosting | null = null // 그 상태의 원본
   private engine: Room | null = null // 내가 진행자일 때만 있다
   private epoch = 0
   private acks: Hosting['k'] = {}
@@ -53,11 +54,16 @@ export class Net {
   private set(p: Partial<State>) { this.state = { ...this.state, ...p }; for (const f of this.listeners) f() }
   fail(error: string) { this.set({ error }); clearTimeout(this.errorTimer); this.errorTimer = setTimeout(() => this.set({ error: '' }), 3500) }
 
-  constructor(private key = 'game') {}
+  private key: string
+  /** token을 주면 이 탭에서만 쓰는 다른 사람이 된다. */
+  constructor(key = 'game', private tabToken = '') {
+    this.key = tabToken ? `${key}:${tabToken}` : key
+    if (tabToken) this.token = tabToken
+  }
 
   async start(connect: () => Promise<ClaudeRoom | null | undefined> | undefined) {
     if (this.io) return
-    store.set('token', this.token)
+    if (!this.tabToken) store.set('token', this.token)
     const slow = setTimeout(() => this.set({ status: 'off' }), 12_000)
     const io = await connect()?.catch(() => null)
     clearTimeout(slow)
@@ -143,7 +149,7 @@ export class Net {
   private others() {
     return (this.io?.peers() ?? []).filter(p => p.kind === 'viewer').map(p => ({
       peer: p.peer, me: p.sameTab,
-      p: p.presence.p as Me | undefined, h: p.presence.h as Hosting | undefined,
+      skew: p.skew ?? 0, p: p.presence.p as Me | undefined, h: p.presence.h as Hosting | undefined,
     }))
   }
 
@@ -164,7 +170,7 @@ export class Net {
       } else return this.serve(peers)
     }
     if (best && best.h!.e >= (this.last?.e ?? 0)) {
-      if (!this.follow(best.h!)) return
+      if (!this.follow(best.h!, best.skew)) return
       if (!best.h!.bye) return this.stopTimers()
       this.waitForHost(peers, 0)
     } else this.waitForHost(peers, this.wasHost ? GONE / 2.5 : GONE)
@@ -182,9 +188,11 @@ export class Net {
   }
 
   /** 진행자가 알린 상태를 내 화면으로 바꾼다. 자리를 잃었으면 false. */
-  private follow(h: Hosting): boolean {
-    const changed = h !== this.last
-    this.last = h
+  private follow(h: Hosting, skew: number): boolean {
+    const changed = h !== this.heard
+    this.heard = h
+    // 시계가 틀린 폰에서도 남은 시간이 맞게 보이도록 옮긴다. 작은 차이는 전달 시간이라 무시한다
+    if (changed || !this.last) this.last = h.s.en === null || Math.abs(skew) < 2000 ? h : { ...h, s: { ...h.s, en: h.s.en + skew } }
     const ack = h.k?.[this.token]
     if (ack) {
       const before = this.queue.length
@@ -195,7 +203,7 @@ export class Net {
     }
     if (!changed && this.state.room) return true
     try {
-      const r = Room.restore({ code: h.g, inbox, replies }, h.s, false)
+      const r = Room.restore({ code: h.g, inbox, replies }, this.last.s, false)
       this.show(r)
       this.save()
     } catch (e) { console.error(e) }

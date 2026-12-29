@@ -31,7 +31,7 @@ async function phone(i) {
   const c = await browser.newContext({ viewport: i % 2 ? { width: 375, height: 600 } : { width: 390, height: 760 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: false })
   const p = await c.newPage(); p.setDefaultTimeout(20_000)
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && !/WebSocket/.test(m.text()) && errors.push(m.text()))
-  await p.addInitScript(b => { window.__scale = 0.4; if (b.length) window.__brokers = [...b, 'ws://localhost:9'] }, brokers.map(b => b.url))
+  await p.addInitScript(b => { window.__scale = 0.4; const random = Math.random; Math.random = () => window.__random ?? random(); if (b.length) window.__brokers = [...b, 'ws://localhost:9'] }, brokers.map(b => b.url))
   return p
 }
 const names = ['민지', '준호', '서연', '도윤', '하은', '지후', '수아', '열글자닉네임테스트용']
@@ -85,7 +85,10 @@ try {
   await host.goto(base); await shot(host, 'w1-home'); await host.click('text=방 만들기'); await submit(host, names[0]); await host.waitForSelector('.qr svg')
   const link = host.url(); ok(/#[\w-]{22}$/.test(link), '링크 ' + link)
   await Promise.all(ps.slice(1).map(async (p, i) => { await p.goto(link); await p.waitForSelector('text=민지 님의 방'); if (!i) await shot(p, 'w2-join'); await submit(p, names[i + 1]) }))
-  await host.waitForSelector(`text=참가자 ${N}/8`); await shot(host, 'w3-lobby'); await host.click(duo ? 'text=둘이서 시작하기' : 'text=시작하기')
+  await host.waitForSelector(`text=참가자 ${N}/8`); await shot(host, 'w3-lobby'); 
+  // 도중에 사라지는 방장이 바로 문자 보낼 차례가 되지 않게 두 번째 사람부터 시작한다
+  if (CASE === 'handover' && !duo) await host.evaluate(n => { window.__random = 1.5 / n }, N)
+  await host.click(duo ? 'text=둘이서 시작하기' : 'text=시작하기'); await host.evaluate(() => { window.__random = undefined })
   if (CASE === 'full') {
     await playRound(async (_j, rest) => { const p = rest.at(-1), a = await p.locator('.card').allTextContents(); if (duo) await shot(p, 'd-reply'); await p.reload(); await p.waitForSelector(HAND); ok(JSON.stringify(a) === JSON.stringify(await p.locator('.card').allTextContents()), '손패가 바뀜') })
     if (brokers.length) { brokers[0].stop(); console.log('중계 서버 한 대를 끔') }

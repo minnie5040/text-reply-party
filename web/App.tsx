@@ -13,20 +13,45 @@ const save = (k: string, v: string) => { try { localStorage.setItem(k, v) } catc
 // 링크의 # 뒤가 방의 열쇠다. 이 부분은 서버로 전송되지 않는다.
 const fromLink = location.hash.slice(1)
 let secret = isSecret(fromLink) ? fromLink : ''
-let net = new Net('game:' + secret.slice(0, 8))
-if (secret) void net.start(() => openRoom(secret))
+const seatKey = () => 'game:' + secret.slice(0, 8)
+const session = { get: (k: string) => { try { return sessionStorage.getItem(k) ?? '' } catch { return '' } }, set: (k: string, v: string) => { try { sessionStorage.setItem(k, v) } catch { /* 새로고침하면 처음부터 */ } } }
+let net = new Net(seatKey(), secret && session.get(seatKey()))
+
+/** 이 탭이 자리를 쓰고 있다는 표시. 같은 브라우저의 다른 탭이 이미 쓰고 있으면 false */
+async function holdSeat(): Promise<boolean> {
+  if (!navigator.locks) return true
+  const name = seatKey() + session.get(seatKey())
+  const once = () => new Promise<boolean>(done => {
+    void navigator.locks.request(name, { ifAvailable: true }, lock => { done(!!lock); return lock ? new Promise(() => {}) : undefined }).catch(() => done(true))
+  })
+  // 새로고침 직후에는 이전 화면이 표시를 놓을 때까지 잠깐 걸린다
+  for (let i = 0; i < 6; i++) { if (await once()) return true; await new Promise(r => setTimeout(r, 150)) }
+  return false
+}
+const enterRoom = () => void net.start(() => openRoom(secret))
+const seatFree = secret ? holdSeat() : Promise.resolve(true)
+void seatFree.then(free => { if (secret && (free || !saved(seatKey()))) enterRoom() })
 addEventListener('hashchange', () => { if (location.hash.slice(1) !== secret) location.reload() })
 
 function createRoom(name: string, color: number) {
   secret = newSecret()
   history.replaceState(null, '', '#' + secret)
-  net = new Net('game:' + secret.slice(0, 8))
+  net = new Net(seatKey())
+  void holdSeat()
   const mine = net
   void mine.start(() => openRoom(secret)).then(() => { if (mine.get().status === 'ready') mine.create(name, color) })
 }
 
 export function App() {
   const [inRoom, setInRoom] = useState(!!secret)
+  const [twin, setTwin] = useState(false)
+  useEffect(() => { void seatFree.then(free => { if (!free && saved(seatKey())) setTwin(true) }) }, [])
+  if (twin) return <main><div className="page"><h1>이미 참가 중이에요</h1>
+    <p className="muted">이 브라우저의 다른 탭에서 이 방에 들어가 있어요.</p>
+    <div className="stack"><button className="btn" onClick={() => { enterRoom(); setTwin(false) }}>이어서 하기</button>
+      <button className="btn ghost" onClick={() => {
+        session.set(seatKey(), newSecret().slice(0, 8)); net = new Net(seatKey(), session.get(seatKey())); void holdSeat(); enterRoom(); setTwin(false)
+      }}>다른 사람으로 들어가기</button></div></div></main>
   if (!inRoom) return <main><Home onCreate={(n, c) => { createRoom(n, c); setInRoom(true) }} /></main>
   return <main><Table onHome={() => { history.replaceState(null, '', location.pathname); location.reload() }} /></main>
 }
@@ -44,12 +69,21 @@ function Table({ onHome }: { onHome: () => void }) {
       : open ? <div className="page">
         <div><h1>{open.host} 님의 방</h1><p className="muted">{open.count}/{MAX_PLAYERS}명{open.playing && ' · 게임 중이라 이번 판은 관전해요'}</p></div>
         {open.count >= MAX_PLAYERS ? <p>방이 가득 찼어요.</p> : <NameForm label="들어가기" onSubmit={(n, c) => net.join(open.g, n, c)} onBack={onHome} back="처음으로" />}</div>
-      : <div className="page"><h1>아직 열린 방이 없어요</h1><p className="muted">방장이 이 링크를 열고 있으면 곧 나타나요. 게임이 끝나 모두 나갔다면 새로 만들어 주세요.</p>
-        <div className="stack"><button className="btn" onClick={onHome}>새로 만들기</button></div></div>}
+      : <NoRoom onHome={onHome} />}
     {s.status === 'ready' && !s.online && <div className="toast" role="status">연결이 끊겼어요. 다시 연결하는 중…</div>}
     {s.error && <div className="toast" role="alert">{s.error}</div>}
   </>
 }
+
+/** 방장의 상태가 도착하기 전에 방이 없다고 하지 않도록 처음 몇 초는 찾는 중으로 보여준다. */
+function NoRoom({ onHome }: { onHome: () => void }) {
+  const [late, setLate] = useState(performance.now() > SEARCH)
+  useEffect(() => { const t = setTimeout(() => setLate(true), SEARCH - performance.now()); return () => clearTimeout(t) }, [])
+  if (!late) return <p className="center muted">방을 찾는 중…</p>
+  return <div className="page"><h1>아직 열린 방이 없어요</h1><p className="muted">방장이 이 링크를 열고 있으면 곧 나타나요. 게임이 끝나 모두 나갔다면 새로 만들어 주세요.</p>
+    <div className="stack"><button className="btn" onClick={onHome}>새로 만들기</button></div></div>
+}
+const SEARCH = 10_000
 
 function Home({ onCreate }: { onCreate: (name: string, color: number) => void }) {
   const [form, setForm] = useState(false)
