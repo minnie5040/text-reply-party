@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { MAX_PLAYERS, MIN_PLAYERS, NAME_MAX } from '../shared/types.ts'
+import { MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, PARTY_MIN } from '../shared/types.ts'
 import { urlCode, useGame, type Game } from './net.ts'
 import { Final, Play } from './game.tsx'
 import { Avatar, Bubble, COLORS } from './ui.tsx'
@@ -42,16 +42,17 @@ function Entry({ g }: { g: Game }) {
     <details>
       <summary>30초 규칙</summary>
       <ol>
-        <li>심사위원이 받은 문자를 하나 고릅니다.</li>
+        <li>한 명씩 돌아가며 문자를 보냅니다.</li>
         <li>나머지는 손에 든 7장 중 가장 웃긴 답장을 보냅니다.</li>
-        <li>심사위원이 누가 보냈는지 모른 채 하나를 뽑고, 뽑힌 사람이 1점을 얻습니다.</li>
-        <li>심사위원을 돌아가며 맡고, 점수가 가장 높은 사람이 이깁니다.</li>
+        <li>답장이 하나씩 열리면 다 같이 붐업 👍 붐따 👎를 누릅니다. 붐업이 붐따보다 적지 않으면 1점입니다.</li>
+        <li>점수가 가장 높은 사람이 이깁니다.</li>
+        <li>두 명이면 답장을 2장 보내고, 거기에 랜덤 답장 1장이 섞입니다. 문자를 보낸 사람이 하나를 뽑습니다. 랜덤 답장이 뽑히면 점수가 없습니다.</li>
       </ol>
     </details>
     <div className="stack">
       <button className="btn" onClick={() => setMode('new')}>방 만들기</button>
       <button className="btn ghost" onClick={() => setMode('join')}>코드로 입장</button>
-      <p className="small muted">3~8명, 각자 폰으로 접속하세요. 욕설과 성적인 농담이 나오는 성인용 게임이에요.</p>
+      <p className="small muted">2~8명, 각자 폰으로 접속하세요. 욕설과 성적인 농담이 나오는 성인용 게임이에요.</p>
     </div>
   </div>
 
@@ -101,10 +102,11 @@ function Lobby({ g, r }: Props) {
     <ul className="people">{r.players.map(p => <li key={p.id}>
       <Avatar p={p} /><b>{p.name}{p.id === r.you && ' (나)'}</b>
       <span className="muted">{!p.online ? '연결 끊김' : p.id === r.hostId ? '방장' : ''}</span></li>)}</ul>
+    {ready === 2 && <p className="small muted">둘이서는 번갈아 문자를 보내고, 문자를 보낸 사람이 가장 웃긴 답장을 뽑아요. 상대 답장 2장에 랜덤 답장 1장이 섞여요.</p>}
     <div className="stack sticky">
       {host
         ? <button className="btn" disabled={ready < MIN_PLAYERS} onClick={() => g.act({ type: 'start' })}>
-          {ready < MIN_PLAYERS ? `${MIN_PLAYERS - ready}명 더 필요해요` : '시작하기'}</button>
+          {ready < MIN_PLAYERS ? `${MIN_PLAYERS - ready}명 더 필요해요` : ready < PARTY_MIN ? '둘이서 시작하기' : '시작하기'}</button>
         : <p className="muted center-text">방장이 시작하기를 기다리고 있어요</p>}
       <button className="btn ghost" onClick={g.leave}>나가기</button>
     </div>

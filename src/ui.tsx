@@ -7,15 +7,18 @@ export function Avatar({ p }: { p: Pick<PlayerView, 'name' | 'color'> }) {
   return <i className="avatar" style={{ background: COLORS[p.color] }} aria-hidden>{[...p.name][0]}</i>
 }
 
-export function Bubble({ side, children, onClick, selected, faded, label }: {
+export function Bubble({ side, children, onClick, selected, faded, label, mark }: {
   side: 'in' | 'out'; children: ReactNode; onClick?: () => void; selected?: boolean; faded?: boolean; label?: string
+  /** 붐업(성공) 또는 붐따(실패) */
+  mark?: 'up' | 'down'
 }) {
   const cls = `bubble ${side}${selected ? ' selected' : ''}${faded ? ' faded' : ''}`
-  return <div className={`line ${side}`}>
-    {selected && <span className="check" aria-hidden>✓</span>}
+  const badge = mark && <span className="mark" role="img" aria-label={mark === 'up' ? '붐업' : '붐따'}>{mark === 'up' ? '👍' : '👎'}</span>
+  return <div className={`line ${side}${mark ? ' marked' : ''}`}>
+    {selected && !mark && <span className="check" aria-hidden>✓</span>}
     {onClick
-      ? <button className={cls} onClick={onClick} aria-pressed={!!selected}>{children}</button>
-      : <div className={cls} aria-label={label}>{children}</div>}
+      ? <button className={cls} onClick={onClick} aria-pressed={!!selected}>{children}{badge}</button>
+      : <div className={cls} aria-label={label}>{children}{badge}</div>}
   </div>
 }
 

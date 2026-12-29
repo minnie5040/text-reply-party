@@ -24,6 +24,7 @@ async function phone(i, admitted = true) {
   await p.exposeFunction('__presence', (id, json) => { const x = peers.get(id); if (!x) return; maxBytes = Math.max(maxBytes, Buffer.byteLength(json)); x.presence = JSON.parse(json); push() })
   await p.addInitScript(admitted => {
     window.__scale = 0.3
+    const random = Math.random; Math.random = () => window.__random ?? random()
     window.claude = { use: async name => {
       if (name !== 'room' || !admitted) return null
       const id = await window.__hello(); let list = [], mine = {}, fn = () => {}
@@ -49,32 +50,43 @@ const names = ['민지', '준호', '서연', '도윤', '하은', '지후', '수�
 let ps = [], fail
 const find = async sel => { for (let k = 0; k < 400; k++) { for (const p of ps) if (await p.locator(sel).count()) return p; await ps[0].waitForTimeout(40) } throw new Error('없음: ' + sel) }
 const enter = async (p, name) => { await p.click('.game'); await p.fill('#nick', name); await p.click('button.btn:not(.ghost)') }
-const reply = async (p, wait = true) => { if (wait) await p.waitForSelector('text=내 답장 카드 7장'); await p.click('.card >> nth=1'); await p.click('.tray .btn'); await p.waitForSelector('text=전송됨, text=누가 보냈는지는').catch(() => {}) }
 try {
   for (let i = 0; i < N; i++) ps.push(await phone(i))
   const host = ps[0]
   if (CASE === 'full') { const x = await phone(0, false); await x.waitForSelector('text=연결할 수 없어요'); await x.context().close() }
   await host.click('text=방 만들기'); await host.fill('#nick', names[0]); await host.click('button.btn:not(.ghost)'); await host.waitForSelector('text=대기실')
   await ps[1].waitForSelector('text=민지 님의 방'); await shot(ps[1], 'a1-home')
-  await Promise.all(ps.slice(1).map((p, i) => enter(p, names[i + 1])))
+  if (CASE === 'handover') {
+    // 도중에 사라지는 두 사람이 문자를 보낼 차례와 겹치지 않게 입장 순서와 첫 차례(두 번째 사람)을 고정한다
+    for (let i = 1; i < N; i++) { await enter(ps[i], names[i]); await ps[i].waitForSelector('text=대기실') }
+    await host.evaluate(n => { window.__random = 1.5 / n }, N)
+  } else await Promise.all(ps.slice(1).map((p, i) => enter(p, names[i + 1])))
   await host.waitForSelector(`text=참가자 ${N}/8`); await shot(host, 'a2-lobby')
   await host.click('text=시작하기')
+  await host.evaluate(() => { window.__random = undefined })
+  // 결과가 나올 때까지 모두가 답장마다 붐업이나 붐따를 누른다
+  const rateAll = () => Promise.all(ps.map(async (p, i) => {
+    for (const t = Date.now(); Date.now() - t < 60_000;) {
+      if (await p.locator('.winner').count()) return
+      const b = p.locator('.rate:not(:has([aria-pressed=true])) .btn').nth(i % 3 === 2 ? 1 : 0)
+      if (await b.count()) await b.click({ timeout: 1500 }).catch(() => {})
+      await p.waitForTimeout(50)
+    }
+    throw new Error('투표가 끝나지 않음')
+  }))
   const playRound = async (hooks = {}) => {
-    const judge = await find('text=받은 문자를 골라주세요')
+    const judge = await find('text=보낼 문자를 골라주세요')
     if (hooks.pick) await hooks.pick(judge)
-    await judge.click('.card >> nth=0'); await judge.click('text=이 문자로 시작')
+    await judge.click('.card >> nth=0'); await judge.click('text=이 문자 보내기')
     let rest = ps.filter(p => p !== judge)
     await Promise.all(rest.map(p => p.waitForSelector('text=내 답장 카드 7장')))
     if (hooks.reply) { await hooks.reply(judge, rest); rest = rest.filter(p => ps.includes(p)) }
     if (!ps.includes(judge)) return 'judge-gone'
     await Promise.all(rest.map(async p => { if (await p.locator('text=내 답장 카드 7장').count()) { await p.click('.card >> nth=1'); await p.click('.tray .btn') } }))
-    await judge.waitForSelector('text=첫 답장 보기', { timeout: 20_000 })
+    await judge.waitForSelector('.rate', { timeout: 20_000 })
     if (hooks.reveal) await hooks.reveal(judge)
-    while (await judge.locator('text=/답장 보기$/').count()) { const n = await judge.locator('.chat .out:not(.line)').count(); await judge.click('.tray .btn'); await judge.waitForFunction(n => document.querySelectorAll('.chat .bubble.out').length !== n || !document.body.innerText.includes('답장 보기'), n); await judge.waitForTimeout(120) }
-    await judge.waitForSelector('text=가장 웃긴 답장을')
-    if (hooks.judge) await hooks.judge(judge)
-    await judge.click('.chat button.bubble >> nth=0'); await judge.click('text=이 답장 뽑기')
-    await Promise.all(ps.map(p => p.waitForSelector('text=+1점')))
+    if (hooks.rate) await hooks.rate(judge)
+    await rateAll()
     if (hooks.result) await hooks.result(judge)
   }
   const reload = async (p, sel) => { await p.reload(); await p.waitForSelector(sel, { timeout: 12_000 }) }
@@ -83,14 +95,14 @@ try {
     await playRound({
       pick: async j => { const o = ps.find(p => p !== j && p !== host); await reload(o, 'text=님이 문자를 고르는 중') },
       reply: async (_j, rest) => { const p = rest.find(x => x !== host), a = await hand(p); await reload(p, 'text=내 답장 카드 7장'); ok(JSON.stringify(a) === JSON.stringify(await hand(p)), '손패가 바뀜'); await p.click('text=전체 교체'); await p.click('text=모두 바꾸기'); await p.waitForFunction(x => document.querySelector('.card')?.textContent !== x, a[0]) },
-      reveal: j => shot(j, 'a3-reveal'), judge: j => reload(j, 'text=가장 웃긴 답장을'), result: j => shot(j, 'a4-result'),
+      reveal: j => shot(j, 'a3-reveal'), rate: j => reload(j, '.rate'), result: j => shot(j, 'a4-result'),
     })
     const total = N <= 5 ? N * 2 : N
     for (let r = 2; r <= total; r++) await playRound()
     await host.waitForSelector('text=오늘의 답장을 뽑아주세요')
     await Promise.all(ps.map(p => p.click('.row .btn:not(.ghost) >> nth=0'))); await host.waitForSelector('.best')
     await host.click('text=이미지 저장 >> nth=0'); await host.waitForSelector('.shot'); await host.waitForTimeout(200); await shot(host, 'a5-image'); await host.click('text=닫기')
-    await host.click('text=같은 멤버로 한 판 더'); await find('text=받은 문자를 골라주세요')
+    await host.click('text=같은 멤버로 한 판 더'); await find('text=보낼 문자를 골라주세요')
   }
   if (CASE === 'handover') {
     // 진행자 새로고침 → 진행자 폰 꺼짐 → 새 진행자 나가기. 매번 게임이 이어져야 한다
@@ -102,14 +114,14 @@ try {
     } })
     const round = async () => (await ps[1].locator('header p').innerText())
     console.log('진행자 새로고침 후 이어짐:', await round())
-    await find('text=받은 문자를 골라주세요')
+    await find('text=보낼 문자를 골라주세요')
     await host.context().close(); ps = ps.slice(1)
     await find('text=/2\\/\\d+ 라운드/')
     // 새 진행자가 정해질 때까지 기다린 뒤 누군가의 답장이 처리되는지 본다
     let j
-    for (let k = 0; k < 3; k++) { j = await find('text=받은 문자를 골라주세요'); await j.waitForTimeout(3500); if (await j.locator('text=이 문자로 시작').count()) break }
+    for (let k = 0; k < 3; k++) { j = await find('text=보낼 문자를 골라주세요'); await j.waitForTimeout(3500); if (await j.locator('text=이 문자 보내기').count()) break }
     await playRound(); console.log('진행자 폰이 꺼진 뒤 한 라운드 완료:', await round())
-    await find('text=받은 문자를 골라주세요')
+    await find('text=보낼 문자를 골라주세요')
     await ps[0].click('text=나가기'); await ps[0].click('.sheet >> text=나가기'); await ps[0].waitForSelector('text=열려 있는 방')
     const gone = ps[0]; ps = ps.slice(1)
     await playRound(); console.log('새 진행자가 나간 뒤 한 라운드 완료')

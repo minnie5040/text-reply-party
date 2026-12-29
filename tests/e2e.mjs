@@ -41,11 +41,21 @@ try {
   await host.click('text=시작하기')
   const find = async sel => { for (let k = 0; k < 80; k++) { for (const p of ps) if (await p.locator(sel).count()) return p; await host.waitForTimeout(50) } throw new Error('없음: ' + sel) }
   const reload = async (p, sel) => { await p.reload(); await p.waitForSelector(sel, { timeout: 4000 }) }
+// 결과가 나올 때까지 모두가 답장마다 붐업이나 붐따를 누른다
+  const rateAll = () => Promise.all(ps.map(async (p, i) => {
+    for (const t = Date.now(); Date.now() - t < 60_000;) {
+      if (await p.locator('.winner').count()) return
+      const b = p.locator('.rate:not(:has([aria-pressed=true])) .btn').nth(i % 3 === 2 ? 1 : 0)
+      if (await b.count()) await b.click({ timeout: 1500 }).catch(() => {})
+      await p.waitForTimeout(50)
+    }
+    throw new Error('투표가 끝나지 않음')
+  }))
   const rounds = N <= 5 ? N * 2 : N
   for (let r = 1; r <= rounds; r++) {
-    const judge = await find('text=받은 문자를 골라주세요')
-    if (r === 1) await reload(judge, 'text=받은 문자를 골라주세요')
-    await judge.click('.card >> nth=0'); if (r === 1) await shot(judge, '04-pick'); await judge.click('text=이 문자로 시작')
+    const judge = await find('text=보낼 문자를 골라주세요')
+    if (r === 1) await reload(judge, 'text=보낼 문자를 골라주세요')
+    await judge.click('.card >> nth=0'); if (r === 1) await shot(judge, '04-pick'); await judge.click('text=이 문자 보내기')
     const rest = ps.filter(p => p !== judge)
     await Promise.all(rest.map(async (p, i) => {
       await p.waitForSelector('text=내 답장 카드 7장')
@@ -57,20 +67,11 @@ try {
       await p.click('.tray >> text=보내기')
       if (r === 1 && i === 2) { await p.waitForSelector('text=보냈어요'); await shot(p, '06-sent') }
     }))
-    await judge.waitForSelector('text=첫 답장 보기')
-    for (let k = 0; k < N - 1; k++) {
-      if (r === 1 && k === 3) { await reload(judge, 'text=다음 답장 보기'); await shot(judge, '07-reveal') }
-      await judge.click('.tray .btn'); await judge.waitForFunction(n => document.querySelectorAll('.chat .bubble.out:not(.dots)').length === n, k + 1)
-    }
-    if (r === 1) { await reload(rest[0], 'text=님이 고르는 중'); await reload(judge, 'text=가장 웃긴 답장을') }
-    if (r === 3) { // 심사위원이 고르지 않으면 투표로 넘어간다
-      await rest[0].waitForSelector('text=투표로 정해요', { timeout: 15000 }); await reload(rest[0], 'text=투표로 정해요')
-      await Promise.all(ps.map(async p => { await p.waitForSelector('text=투표로 정해요'); await p.click('.chat button.bubble >> nth=0'); await p.click('text=투표하기') }))
-    } else {
-      await judge.click('.chat button.bubble >> nth=1'); if (r === 1) { await judge.waitForTimeout(400); await shot(judge, '08-judge') }
-      await judge.click('text=이 답장 뽑기')
-    }
-    await rest[0].waitForSelector('text=+1점'); if (r === 1) { await reload(rest[0], 'text=+1점'); await shot(rest[0], '09-result') }
+    await judge.waitForSelector('.rate')
+    if (r === 1) { await reload(judge, '.rate'); await shot(judge, '07-rate') }
+    if (r === 3) await judge.waitForTimeout(12_000 * 0.4 + 500) // 아무도 누르지 않아도 다음으로 넘어간다
+    await rateAll()
+    if (r === 1) { await reload(rest[0], '.winner'); await shot(rest[0], '09-result') }
   }
   await host.waitForSelector('text=오늘의 답장을 뽑아주세요'); await reload(host, 'text=오늘의 답장을 뽑아주세요'); await shot(host, '10-final')
   await Promise.all(ps.map(p => p.click('.row .btn:not(.ghost) >> nth=0')))
@@ -80,8 +81,8 @@ try {
   if (shots) await dl.saveAs(`${shots}/12-share.png`)
   const over = await Promise.all(ps.map(p => p.evaluate(() => document.documentElement.scrollWidth > innerWidth)))
   ok(!over.some(Boolean), '가로로 넘치는 화면이 있음')
-  await host.click('text=같은 멤버로 한 판 더'); await find('text=받은 문자를 골라주세요')
+  await host.click('text=같은 멤버로 한 판 더'); await find('text=보낼 문자를 골라주세요')
   ok(!errors.length, '브라우저 오류: ' + errors.join(' | '))
-  console.log(`통과: ${N}명 ${rounds}라운드 완주, 단계별 새로고침, 투표 전환, 이미지 저장, 다시 하기`)
+  console.log(`통과: ${N}명 ${rounds}라운드 완주, 단계별 새로고침, 투표, 이미지 저장, 다시 하기`)
 } catch (e) { fail = e; console.error(e, errors) }
 await browser.close(); server.kill(); process.exit(fail ? 1 : 0)
