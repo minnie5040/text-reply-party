@@ -74,6 +74,8 @@ const playRound = async mid => {
   }
   if (!duo) await rateAll()
   await Promise.all(ps.map(p => p.waitForSelector('.winner')))
+  const mineCount = p => p.locator('.chat .bubble.out:not(.others)').count()
+  ok(duo ? await mineCount(judge) === 3 : await mineCount(rest[0]) === 1 && await mineCount(judge) === 0, '내 답장과 남의 답장 색 구분')
   ok(await rest[0].locator('.chat .mark').count() >= (duo ? 3 : rest.length), '모든 답장에 결과가 붙지 않음')
   if (!shot.done) { shot.done = true; await rest[0].waitForTimeout(400); await shot(rest[0], 'm-result') }
 }

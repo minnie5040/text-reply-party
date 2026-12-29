@@ -84,7 +84,7 @@ export function Play({ g, r }: Props) {
       {r.phase === 'reply' && chosen && replying && <><Bubble side="out" faded>{chosen.text}</Bubble><p className="meta">미리보기</p></>}
       
       {r.replies.map(x => <Fragment key={x.id}>
-        <Bubble side="out" selected={canPickReply && sel === x.id} mark={markOf(x)} onClick={canPickReply ? () => setSel(x.id) : undefined}>{x.text}</Bubble>
+        <Bubble side="out" others={!r.duo && !x.mine} selected={canPickReply && sel === x.id} mark={markOf(x)} onClick={canPickReply ? () => setSel(x.id) : undefined}>{x.text}</Bubble>
         {x.votes && <p className="meta">{x.author && <b>{x.author}</b>}{x.author && !r.duo && ' · '}{!r.duo && `붐업 ${x.votes.up} 붐따 ${x.votes.down}`}</p>}
       </Fragment>)}
       {r.phase === 'reveal' && <Typing />}

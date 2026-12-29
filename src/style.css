@@ -1,4 +1,4 @@
-:root{--in:#e5e5ea;--out:#007aff;--out-text:#0062cc;--sub:#66666b;--line:#e2e2e7;--tray:#f7f7f9;color-scheme:light}
+:root{--in:#e5e5ea;--out:#007aff;--out-others:#2e92ff;--out-text:#0062cc;--sub:#66666b;--line:#e2e2e7;--tray:#f7f7f9;color-scheme:light}
 *{box-sizing:border-box;margin:0}
 html,body,#root{height:100%}
 body{font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR","NanumGothic",system-ui,sans-serif;font-size:17px;line-height:1.4;background:#f2f2f5;color:#000;word-break:keep-all;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
@@ -79,3 +79,4 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,calc(100% - 32px));
 @media (prefers-reduced-motion:reduce){.mark{animation:none}}
 .rate{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rate .btn{display:flex;align-items:center;justify-content:center;gap:8px}.rate .btn span{font-size:24px;line-height:1}
 .rate .btn[aria-pressed=true]{background:var(--out);color:#fff}
+.bubble.out.others{background:var(--out-others)}

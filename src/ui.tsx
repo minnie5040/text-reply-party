@@ -7,12 +7,14 @@ export function Avatar({ p }: { p: Pick<PlayerView, 'name' | 'color'> }) {
   return <i className="avatar" style={{ background: COLORS[p.color] }} aria-hidden>{[...p.name][0]}</i>
 }
 
-export function Bubble({ side, children, onClick, selected, faded, label, mark }: {
+export function Bubble({ side, children, onClick, selected, faded, label, mark, others }: {
   side: 'in' | 'out'; children: ReactNode; onClick?: () => void; selected?: boolean; faded?: boolean; label?: string
+  /** 다른 사람이 보낸 답장. 조금 더 밝은 파랑으로 보인다 */
+  others?: boolean
   /** 붐업(성공) 또는 붐따(실패) */
   mark?: 'up' | 'down'
 }) {
-  const cls = `bubble ${side}${selected ? ' selected' : ''}${faded ? ' faded' : ''}`
+  const cls = `bubble ${side}${selected ? ' selected' : ''}${faded ? ' faded' : ''}${others ? ' others' : ''}`
   const badge = mark && <span className="mark" role="img" aria-label={mark === 'up' ? '붐업' : '붐따'}>{mark === 'up' ? '👍' : '👎'}</span>
   return <div className={`line ${side}${mark ? ' marked' : ''}`}>
     {selected && !mark && <span className="check" aria-hidden>✓</span>}
